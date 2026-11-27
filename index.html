@@ -723,19 +723,21 @@
     /* iOS: родной текст даты/времени по умолчанию по центру. Ставим слева, как у остальных полей. */
     input[type="date"].form-input::-webkit-date-and-time-value, input[type="time"].form-input::-webkit-date-and-time-value { text-align: left; }
     .dt-wrap { position: relative; }
+    .dt-wrap > input { display: block; }
     .dt-label { display: none; }
-    /* На телефоне родная запись даты («27 нояб. 2026 г.») не помещается в половину ширины и рвётся на две строки.
-       Родной текст делаем прозрачным (поле, рамка, стрелка и выбор даты остаются родными), а поверх показываем
-       короткую подпись в одну строку, слева. */
+    /* Дата и время на телефоне: родной текст на iPhone рисуется по-своему (дата «27 нояб. 2026 г.» рвётся на две строки,
+       время стоит по центру, высота поля своя). Родной текст делаем прозрачным (поле, рамка, стрелка и выбор остаются
+       родными), а поверх показываем подпись: одинаковый шрифт, отступ слева и высота у обоих полей, дата в одну строку. */
     @media (hover: none) and (pointer: coarse) {
-      .dt-wrap.dt-on input[type="date"].form-input { color: transparent; -webkit-text-fill-color: transparent; }
+      .dt-wrap > input[type="date"].form-input, .dt-wrap > input[type="time"].form-input { height: 49px; min-height: 49px; max-height: 49px; }
+      .dt-wrap.dt-on > input.form-input { color: transparent; -webkit-text-fill-color: transparent; }
       .dt-wrap.dt-on .dt-label {
         display: block; position: absolute; left: 17px; right: 34px; top: 50%; transform: translateY(-50%);
         font-family: 'Inter', sans-serif; font-size: 15px; line-height: 1.2; color: var(--text);
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
       }
     }
-    /* Узкие телефоны: подпись чуть мельче, чтобы дата с годом целиком помещалась в половину ширины */
+    /* Узкие телефоны: подпись чуть мельче, чтобы дата с годом целиком помещалась в половину ширины (у времени так же, чтобы поля были одинаковые) */
     @media (hover: none) and (pointer: coarse) and (max-width: 374px) { .dt-wrap.dt-on .dt-label { font-size: 14px; } }
     @media (hover: none) and (pointer: coarse) and (max-width: 340px) { .dt-wrap.dt-on .dt-label { font-size: 13px; left: 15px; } }
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-width: 0; }
@@ -1880,7 +1882,10 @@
     <div>
       <div class="form-group" style="margin-bottom:6px">
         <label class="form-label">Время</label>
-        <input class="form-input" id="bTime" type="time" value="20:00">
+        <div class="dt-wrap" id="bTimeWrap">
+          <input class="form-input" id="bTime" type="time" value="20:00">
+          <span class="dt-label" id="bTimeLabel" aria-hidden="true"></span>
+        </div>
       </div>
       <div class="field-error" id="timeError">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="13"/><line x1="12" y1="16.5" x2="12" y2="16.5"/></svg>
@@ -2381,7 +2386,17 @@
     document.getElementById('bDateLabel').textContent = m ? `${parseInt(m[3], 10)} ${DATE_LABEL_MONTHS[parseInt(m[2], 10) - 1]} ${m[1]}` : '';
     document.getElementById('bDateWrap').classList.toggle('dt-on', !!m);
   }
-  ['input', 'change'].forEach(ev => document.getElementById('bDate').addEventListener(ev, syncDateLabel));
+  // Время: та же подпись, 24-часовой формат «20:00» (родной на iPhone может быть и «8:00 PM»)
+  function syncTimeLabel() {
+    const m = /^(\d{2}):(\d{2})/.exec(document.getElementById('bTime').value || '');
+    document.getElementById('bTimeLabel').textContent = m ? `${m[1]}:${m[2]}` : '';
+    document.getElementById('bTimeWrap').classList.toggle('dt-on', !!m);
+  }
+  ['input', 'change'].forEach(ev => {
+    document.getElementById('bDate').addEventListener(ev, syncDateLabel);
+    document.getElementById('bTime').addEventListener(ev, syncTimeLabel);
+  });
+  syncTimeLabel();
 
   const today = venueTodayStr();
   document.getElementById('bDate').value = today;
@@ -2417,6 +2432,7 @@
     document.getElementById('bDate').min = today;
     syncDateLabel();
     document.getElementById('bTime').value = '20:00';
+    syncTimeLabel();
     document.getElementById('bGuests').value = '';
     document.getElementById('bGuestsMore').style.display = 'none';
     document.getElementById('bComment').value = '';
@@ -3724,7 +3740,7 @@
           evDay = String(eventDate).slice(0, 10);
         }
         if (evDay >= venueTodayStr()) { document.getElementById('bDate').value = evDay; syncDateLabel(); }
-        if (evTime) document.getElementById('bTime').value = evTime;
+        if (evTime) { document.getElementById('bTime').value = evTime; syncTimeLabel(); }
       }
     }
 
